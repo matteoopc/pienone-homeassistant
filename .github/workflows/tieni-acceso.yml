@@ -1,0 +1,32 @@
+name: Tieni-acceso
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  tieni-acceso:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Riaccendi Validazione
+        run: gh api -X PUT repos/matteoopc/pienone-homeassistant/actions/workflows/validate.yml/enable
+
+      - name: Riaccendi Tieni-acceso
+        run: gh api -X PUT repos/matteoopc/pienone-homeassistant/actions/workflows/tieni-acceso.yml/enable
+
+      - name: Verifica stato
+        run: |
+          STATE_VALIDATE=$(gh api repos/matteoopc/pienone-homeassistant/actions/workflows/validate.yml --jq .state)
+          STATE_TIENI=$(gh api repos/matteoopc/pienone-homeassistant/actions/workflows/tieni-acceso.yml --jq .state)
+          echo "validate.yml: $STATE_VALIDATE"
+          echo "tieni-acceso.yml: $STATE_TIENI"
+          if [ "$STATE_VALIDATE" != "active" ] || [ "$STATE_TIENI" != "active" ]; then
+            echo "ERRORE: uno o entrambi i workflow non sono active"
+            exit 1
+          fi
