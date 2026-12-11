@@ -14,7 +14,7 @@
       }
     },
     "error": {
-      "fuori_italia": "The area must be in Italy: prices are Italian only.",
+      "fuori_paesi": "The area must be in a country Pienone covers: {paesi}.",
       "nessun_carburante": "Pick at least one fuel."
     },
     "abort": {

@@ -1,6 +1,6 @@
 # Pienone
 
-I prezzi dei carburanti e le colonnine in Italia (dati ufficiali MIMIT e PUN), per ognuna delle tue auto.
+I prezzi dei carburanti (Italia dai dati ufficiali MIMIT; anche Francia) e le colonnine (Italia PUN, Francia, Paesi Bassi), per ognuna delle tue auto.
 
 - Il più conveniente vicino, prezzo tipico, tendenza a 7 giorni e consiglio, per ogni carburante scelto ed elettrico.
 - Un dispositivo per ogni auto dell'app Pienone sincronizzata: livello, autonomia, «ce la fai fino a…», dove conviene.

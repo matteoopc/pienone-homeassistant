@@ -494,3 +494,58 @@ def unisci_garage(app: list[dict], ha: list[dict]) -> list[dict]:
             if gemella.get(k) is None and h.get(k) is not None:
                 gemella[k] = h[k]
     return out
+
+
+# --- B-926 (10/12): i paesi di cui il server ha i prezzi dei distributori
+
+# La riserva se il server non risponde (la stessa dell'app: ElencoPaesi.riserva). Il server li dice in /v1/paesi, con i riquadri
+# [lat_min, lat_max, lon_min, lon_max] di ogni paese: un paese in più sul server funziona qui senza una nuova versione.
+PAESI_RISERVA = [
+    {"codice": "IT", "nome": "Italia", "riquadri": [[35.0, 48.0, 6.0, 19.5]], "fonte": None},
+    {"codice": "FR", "nome": "Francia", "riquadri": [[42.3, 51.2, -5.2, 8.3], [41.3, 43.1, 8.4, 9.7]], "fonte": None},
+    {"codice": "ES", "nome": "Spagna", "riquadri": [[35.2, 43.9, -9.6, 4.5]], "fonte": None},
+]
+RIQUADRO_ITALIA = PAESI_RISERVA[0]["riquadri"][0]   # tendenza, giorno migliore e media della zona li ha solo l'Italia
+
+
+def paesi_con_prezzi(risposta: dict | None) -> list[dict]:
+    """Dalla risposta di /v1/paesi (senza l'intestazione del canale: l'elenco pubblico, mai i paesi «solo TestFlight») quelli con i
+    prezzi dei distributori e un riquadro. Risposta vuota o non valida: la riserva."""
+    voci = []
+    for p in (risposta or {}).get("paesi") or []:
+        if not isinstance(p, dict) or not p.get("carburante") or p.get("solo_testflight"):
+            continue
+        box = [[float(v) for v in r] for r in p.get("riquadri") or []
+               if isinstance(r, (list, tuple)) and len(r) == 4 and all(isinstance(v, (int, float)) for v in r)]
+        if box and p.get("codice"):
+            voci.append({"codice": str(p["codice"]), "nome": str(p.get("nome") or p["codice"]), "riquadri": box,
+                         "fonte": p.get("fonte") if isinstance(p.get("fonte"), dict) else None})
+    return voci or PAESI_RISERVA
+
+
+def paese_della_zona(lat: float, lon: float, paesi: list[dict]) -> dict | None:
+    """Il paese dell'elenco che contiene il punto (il primo, se i riquadri si toccano ai confini), o None."""
+    for p in paesi:
+        for sud, nord, ovest, est in p["riquadri"]:
+            if sud <= lat <= nord and ovest <= lon <= est:
+                return p
+    return None
+
+
+def in_italia(lat: float, lon: float) -> bool:
+    sud, nord, ovest, est = RIQUADRO_ITALIA
+    return sud <= lat <= nord and ovest <= lon <= est
+
+
+def nomi_paesi(paesi: list[dict]) -> str:
+    """«Italia, Francia e Spagna»."""
+    nomi = [p["nome"] for p in paesi]
+    return nomi[0] if len(nomi) == 1 else ", ".join(nomi[:-1]) + " e " + nomi[-1] if nomi else ""
+
+
+def fonte_dati(risposta: dict | None) -> str | None:
+    """Le fonti dei dati da citare (le licenze le vogliono): l'attribuzione delle colonnine o quella del primo distributore."""
+    r = risposta or {}
+    lista = r.get("attribuzione") or [i.get("attribuzione") for i in (r.get("impianti") or [])[:1]]
+    testi = [t for t in lista if isinstance(t, str) and t]
+    return " · ".join(dict.fromkeys(testi)) or None

@@ -209,5 +209,33 @@ uguale([(a["id"], a.get("livello"), a.get("km")) for a in uniti], [("AAAA-1", 0.
        "unione: la gemella dell'app vince, dall'HA solo quello che manca; le altre si aggiungono")
 uguale(app[0]["livello"], None, "unione: il garage dell'app non cambia")
 
+# B-926: i paesi con i prezzi dei distributori (dal server, con la riserva)
+risposta_paesi = {"paesi": [
+    {"codice": "IT", "nome": "Italia", "carburante": True, "solo_testflight": False, "fonte": None, "riquadri": [[35.0, 48.0, 6.0, 19.5]]},
+    {"codice": "FR", "nome": "Francia", "carburante": True, "solo_testflight": False, "fonte": {"testo": "Etalab", "url": "https://x"},
+     "riquadri": [[42.3, 51.2, -5.2, 8.3], [41.3, 43.1, 8.4, 9.7]]},
+    {"codice": "NL", "nome": "Paesi Bassi", "carburante": False, "solo_testflight": False, "fonte": None, "riquadri": []},
+    {"codice": "DE", "nome": "Germania", "carburante": True, "solo_testflight": True, "fonte": None, "riquadri": [[47.2, 55.1, 5.8, 15.1]]},
+]}
+paesi = logica.paesi_con_prezzi(risposta_paesi)
+uguale([p["codice"] for p in paesi], ["IT", "FR"], "paesi: solo quelli con i prezzi e il riquadro, mai «solo TestFlight»")
+uguale(logica.nomi_paesi(paesi), "Italia e Francia", "paesi: i nomi")
+uguale(logica.nomi_paesi(logica.PAESI_RISERVA), "Italia, Francia e Spagna", "paesi: i nomi della riserva")
+for risp, nome in ((None, "senza risposta"), ({}, "vuota"), ({"paesi": "x"}, "non valida"), ({"paesi": [{"codice": "NL"}, 5]}, "senza paesi utili")):
+    uguale(logica.paesi_con_prezzi(risp), logica.PAESI_RISERVA, "paesi: la riserva se la risposta è " + nome)
+for lat, lon, atteso, nome in ((45.6, 9.97, "IT", "Franciacorta"), (48.8566, 2.3522, "FR", "Parigi"), (42.0, 9.0, "IT", "Corsica: il riquadro italiano la contiene, vale il primo"),
+                               (52.52, 13.405, None, "Berlino: la Germania non è nell'elenco pubblico"), (52.37, 4.89, None, "Amsterdam")):
+    z = logica.paese_della_zona(lat, lon, paesi)
+    uguale(z["codice"] if z else None, atteso, "zona: " + nome)
+z = logica.paese_della_zona(42.0, 9.0, [p for p in paesi if p["codice"] == "FR"])
+uguale(z["codice"] if z else None, "FR", "zona: la Corsica è dentro il riquadro della Francia")
+z = logica.paese_della_zona(40.4168, -3.7038, logica.PAESI_RISERVA)
+uguale(z["codice"] if z else None, "ES", "zona: Madrid con la riserva")
+uguale((logica.in_italia(45.6, 9.97), logica.in_italia(48.8566, 2.3522)), (True, False), "la tendenza si chiede solo in Italia")
+uguale(logica.fonte_dati({"attribuzione": ["PUN CC BY 4.0", "NDW CC0", "PUN CC BY 4.0"]}), "PUN CC BY 4.0 · NDW CC0", "fonte: colonnine, senza doppioni")
+uguale(logica.fonte_dati({"impianti": [{"attribuzione": "Etalab"}, {"attribuzione": "altro"}]}), "Etalab", "fonte: distributori (il primo)")
+uguale(logica.fonte_dati({"impianti": [{"nome": "x"}]}), None, "fonte: Italia, nessuna attribuzione")
+uguale(logica.fonte_dati(None), None, "fonte: senza risposta")
+
 print(f"{fatte - fallite}/{fatte} prove passate")
 sys.exit(1 if fallite else 0)

@@ -123,6 +123,9 @@ class Base(CoordinatorEntity[CoordinatorePienone], SensorEntity):
     def _comuni(self) -> dict:
         i = self.info
         d = {"carburante": i["carburante"], "dati_mimit_del": (self.coordinator.data or {}).get("estrazione")}
+        fonte = self.coordinator.fonte_dati(i["carburante"])
+        if fonte:
+            d["fonte_dati"] = fonte   # B-926: Etalab (Francia), NDW (Paesi Bassi)… l'attribuzione che le licenze chiedono
         if self.carburante is None:
             d["segue_auto"] = i["auto"]
         return d
@@ -160,7 +163,7 @@ class Migliore(Base):
             return {**d, **_colonnina(m)}
         return {**d, "distributore": logica.titolo(m), "indirizzo": m.get("indirizzo"), "comune": m.get("comune"),
                 "distanza_km": m.get("distanza_km"), "prezzo_comunicato_il": m.get("aggiornato"), "id_mimit": m.get("id"),
-                "latitude": m.get("lat"), "longitude": m.get("lon"),
+                "latitude": m.get("lat"), "longitude": m.get("lon"), "paese": m.get("paese"), "fonte": m.get("attribuzione"),
                 "apri_in_pienone": f"pienone://impianto/{m.get('id')}", "portami_li": _mappe(m)}
 
 
@@ -283,7 +286,7 @@ def _colonnina(c: dict | None) -> dict:
     return {"colonnina": logica.nome_colonnina(c), "indirizzo": c.get("indirizzo"), "comune": c.get("comune"),
             "distanza_km": c.get("distanza_km"), "potenza_max_kw": c.get("potenza_max_kw"), "prese_libere": c.get("libere"),
             "prese": c.get("n_prese"), "stato": c.get("stato"), "latitude": c.get("lat"), "longitude": c.get("lon"),
-            "portami_li": _mappe(c)}
+            "fonte_dati": c.get("fonte"), "valuta": c.get("valuta"), "portami_li": _mappe(c)}
 
 
 def _mappe(p: dict) -> str | None:

@@ -6,20 +6,31 @@ dell'app sincronizzata.
 """
 from __future__ import annotations
 
+import asyncio
+
+import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from . import logica
-from .const import (CARBURANTI, CONF_CARBURANTE, CONF_CARBURANTI, CONF_LAT, CONF_MOSTRA, CONF_LON, CONF_PREFERITI,
+from .const import (API, CARBURANTI, CONF_CARBURANTE, CONF_CARBURANTI, CONF_LAT, CONF_MOSTRA, CONF_LON, CONF_PREFERITI,
                     CONF_PREFERITI_SCELTI, CONF_RAGGIO, CONF_SELF, CONF_SOGLIA, DOMINIO, RAGGIO_PREDEFINITO,
-                    SOGLIA_PREDEFINITA)
+                    SOGLIA_PREDEFINITA, USER_AGENT)
 
 
-def _in_italia(lat: float, lon: float) -> bool:
-    return 35 <= lat <= 48 and 6 <= lon <= 19.5
+async def _paesi(hass) -> list[dict]:
+    """B-926: i paesi con i prezzi, dal server (/v1/paesi, l'elenco pubblico); se non risponde, la riserva (Italia, Francia, Spagna)."""
+    try:
+        async with asyncio.timeout(8):
+            async with async_get_clientsession(hass).get(API + "/v1/paesi", headers={"User-Agent": USER_AGENT}) as r:
+                r.raise_for_status()
+                return logica.paesi_con_prezzi(await r.json())
+    except (aiohttp.ClientError, TimeoutError, ValueError):
+        return logica.PAESI_RISERVA
 
 
 def _scelta_carburanti(predefiniti: list[str]) -> vol.Required:
@@ -40,9 +51,12 @@ class FlussoPienone(config_entries.ConfigFlow, domain=DOMINIO):
 
     async def async_step_user(self, dati=None):
         errori = {}
+        segnaposto = {}
         if dati is not None:
-            if not _in_italia(dati[CONF_LAT], dati[CONF_LON]):
-                errori["base"] = "fuori_italia"
+            paesi = await _paesi(self.hass)
+            if logica.paese_della_zona(dati[CONF_LAT], dati[CONF_LON], paesi) is None:
+                errori["base"] = "fuori_paesi"
+                segnaposto = {"paesi": logica.nomi_paesi(paesi)}
             elif not dati.get(CONF_CARBURANTI):
                 errori["base"] = "nessun_carburante"
             else:
@@ -57,7 +71,7 @@ class FlussoPienone(config_entries.ConfigFlow, domain=DOMINIO):
             vol.Required(CONF_LAT, default=self.hass.config.latitude): vol.Coerce(float),
             vol.Required(CONF_LON, default=self.hass.config.longitude): vol.Coerce(float),
         })
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errori)
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errori, description_placeholders=segnaposto)
 
     @staticmethod
     @callback

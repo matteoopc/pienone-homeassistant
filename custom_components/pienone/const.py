@@ -2,6 +2,8 @@
 
 DOMINIO = "pienone"
 API = "https://api.matteoopc.com"
+VERSIONE = "0.2.4"
+USER_AGENT = f"Pienone-HomeAssistant/{VERSIONE}"
 
 CARBURANTI = ["benzina", "gasolio", "gpl", "metano", "elettrico"]   # 0.2.1: scelta multipla, tutti di partenza
 # GPL e metano non hanno il self nei dati MIMIT

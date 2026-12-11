@@ -14,7 +14,7 @@
       }
     },
     "error": {
-      "fuori_italia": "La zona deve essere in Italia: i prezzi sono solo italiani.",
+      "fuori_paesi": "La zona deve essere in un paese coperto da Pienone: {paesi}.",
       "nessun_carburante": "Scegli almeno un carburante."
     },
     "abort": {

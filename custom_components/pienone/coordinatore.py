@@ -18,7 +18,7 @@ from . import logica
 from .const import (API, CONF_CARBURANTE, CONF_CARBURANTI, CONF_LAT, CONF_MOSTRA, CONF_LON, CONF_PREFERITI,
                     CONF_PREFERITI_SCELTI, CONF_RAGGIO, CONF_SELF,
                     CONF_SOGLIA, DOMINIO, EVENTO_PREZZO_SCESO, EVENTO_SOTTO_SOGLIA, INTERVALLO_MINUTI,
-                    RAGGIO_COLONNINE, RAGGIO_PREDEFINITO, SOGLIA_PREDEFINITA)
+                    RAGGIO_COLONNINE, RAGGIO_PREDEFINITO, SOGLIA_PREDEFINITA, USER_AGENT)
 
 _LOG = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ class CoordinatorePienone(DataUpdateCoordinator[dict]):
 
     async def _leggi(self, percorso: str, parametri: dict | None = None) -> dict:
         # un numero casuale per installazione (nessun dato personale): serve al server per i limiti contro gli abusi
-        intestazioni = {"User-Agent": "Pienone-HomeAssistant/0.2.3"}
+        intestazioni = {"User-Agent": USER_AGENT}
         if self.archivio is not None and self.archivio.installazione:
             intestazioni["X-Pienone-Installazione"] = self.archivio.installazione
         async with asyncio.timeout(20):
@@ -127,10 +127,12 @@ class CoordinatorePienone(DataUpdateCoordinator[dict]):
         comuni = {"lat": self.lat, "lon": self.lon, "carburante": carburante,
                   "self": 1 if logica.self_per(carburante, self.self_) else 0, "raggio_km": self.raggio}
         vicini = await self._leggi("/v1/vicini", {**comuni, "limite": 20, "ordine": "prezzo"})
-        try:
-            tendenza = await self._leggi("/v1/tendenza", comuni)
-        except (aiohttp.ClientError, TimeoutError):
-            tendenza = None   # la tendenza è un di più
+        tendenza = None   # la tendenza è un di più; B-926: la calcola il server solo per l'Italia, fuori non si chiede (darebbe 422)
+        if logica.in_italia(self.lat, self.lon):
+            try:
+                tendenza = await self._leggi("/v1/tendenza", comuni)
+            except (aiohttp.ClientError, TimeoutError):
+                tendenza = None
         m = logica.migliore(vicini)
         return {"vicini": vicini, "migliore": m, "tendenza": tendenza, "consiglio": logica.consiglio(m, tendenza, carburante)}
 
@@ -169,6 +171,12 @@ class CoordinatorePienone(DataUpdateCoordinator[dict]):
 
     def zona(self, carburante: str) -> dict:
         return ((self.data or {}).get("zona") or {}).get(carburante) or {}
+
+    def fonte_dati(self, carburante: str) -> str | None:
+        """B-926: l'attribuzione della fonte dei dati di quel carburante (distributori) o delle colonnine."""
+        if carburante == "elettrico":
+            return logica.fonte_dati((self.data or {}).get("colonnine"))
+        return logica.fonte_dati(self.zona(carburante).get("vicini"))
 
     def vicino_per(self, info: dict) -> dict | None:
         """Il più conveniente per quel carburante; per l'elettrica la ricarica più conveniente o la più vicina libera."""

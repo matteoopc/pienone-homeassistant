@@ -126,7 +126,14 @@ async def test_configurazione_nuova_tutti_i_carburanti(hass: HomeAssistant, hass
     assert float(s.state) == 1.979 and s.attributes["carburante"] == "benzina"
 
 
-async def test_flusso_di_configurazione(hass: HomeAssistant):
+PAESI = {"paesi": [
+    {"codice": "IT", "nome": "Italia", "carburante": True, "solo_testflight": False, "fonte": None, "riquadri": [[35.0, 48.0, 6.0, 19.5]]},
+    {"codice": "FR", "nome": "Francia", "carburante": True, "solo_testflight": False, "fonte": None,
+     "riquadri": [[42.3, 51.2, -5.2, 8.3], [41.3, 43.1, 8.4, 9.7]]}]}
+
+
+async def test_flusso_di_configurazione(hass: HomeAssistant, aioclient_mock):
+    aioclient_mock.get(f"{API}/v1/paesi", json=PAESI)
     r = await hass.config_entries.flow.async_init("pienone", context={"source": "user"})
     assert r["type"] == "form"
     campi = {str(k): k for k in r["data_schema"].schema}
@@ -244,3 +251,47 @@ async def test_flusso_aggiungi_auto(hass: HomeAssistant, hass_storage, api):
     campi = {str(k): v for k, v in r["data_schema"].schema.items()}
     opzioni = campi["preferiti_scelti"].config["options"]
     assert any(o["value"] == "1002" for o in opzioni), opzioni
+
+
+DATI_ZONA = {"carburanti": ["benzina"], "self_service": True, "raggio_km": 5.0}
+
+
+async def test_zona_fuori_dai_paesi_coperti(hass: HomeAssistant, aioclient_mock):
+    """B-926: Berlino non c'è nell'elenco pubblico del server (la Germania è solo TestFlight): errore col nome dei paesi coperti."""
+    aioclient_mock.get(f"{API}/v1/paesi", json=PAESI)
+    r = await hass.config_entries.flow.async_init("pienone", context={"source": "user"})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {**DATI_ZONA, "latitudine": 52.52, "longitudine": 13.405})
+    assert r["type"] == "form" and r["errors"] == {"base": "fuori_paesi"}
+    assert r["description_placeholders"] == {"paesi": "Italia e Francia"}
+    # nessuna richiesta di prezzi per una zona rifiutata
+    assert not [c for c in aioclient_mock.mock_calls if "/v1/vicini" in str(c[1])]
+
+
+async def test_zona_in_francia_anche_se_il_server_non_risponde(hass: HomeAssistant, aioclient_mock):
+    """B-926: senza /v1/paesi vale la riserva (Italia, Francia, Spagna): Parigi si configura."""
+    import aiohttp
+    aioclient_mock.get(f"{API}/v1/paesi", exc=aiohttp.ClientError())
+    r = await hass.config_entries.flow.async_init("pienone", context={"source": "user"})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {**DATI_ZONA, "latitudine": 48.8566, "longitudine": 2.3522})
+    assert r["type"] == "create_entry", r
+
+
+async def test_francia_senza_tendenza_e_con_la_fonte(hass: HomeAssistant, hass_storage, aioclient_mock):
+    """B-926: a Parigi non si chiede la tendenza (il server ce l'ha solo per l'Italia) e i sensori citano la fonte dei dati."""
+    aioclient_mock.get(f"{API}/v1/vicini", json={
+        "estrazione": ESTRAZIONE, "totale": 1, "mediana_zona": 1.98, "raggio_km": 5,
+        "impianti": [{"id": 1075010003, "nome": "Stazione di Paris", "bandiera": None, "prezzo": 1.865, "distanza_km": 2.8,
+                      "piu_conveniente": True, "lat": 48.879, "lon": 2.37, "aggiornato": "2026-12-09T08:32:00", "paese": "FR",
+                      "attribuzione": "Fonte: Ministères économiques et financiers (data.gouv.fr), Licence Ouverte 2.0"}]})
+    aioclient_mock.get(f"{API}/v1/tendenza", status=422, json={"detail": "fuori dall'Italia"})
+    hass.config.latitude, hass.config.longitude = 48.8566, 2.3522
+    hass_storage["pienone"] = {"version": 1, "key": "pienone", "data": {"dati": None, "aggiornato": None}}
+    voce = MockConfigEntry(domain="pienone", entry_id="voce1", title="Pienone",
+                           data={**DATI_ZONA, "latitudine": 48.8566, "longitudine": 2.3522})
+    voce.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(voce.entry_id)
+    await hass.async_block_till_done()
+    assert not [c for c in aioclient_mock.mock_calls if "/v1/tendenza" in str(c[1])]
+    s = hass.states.get(er.async_get(hass).async_get_entity_id("sensor", "pienone", "voce1_benzina_piu_conveniente"))
+    assert float(s.state) == 1.865 and s.attributes["paese"] == "FR"
+    assert "data.gouv.fr" in s.attributes["fonte"] and "data.gouv.fr" in s.attributes["fonte_dati"]

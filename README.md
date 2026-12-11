@@ -5,8 +5,8 @@
 <h1 align="center">Pienone per Home Assistant</h1>
 
 <p align="center">
-  I prezzi dei carburanti e le colonnine in Italia, per ognuna delle tue auto, dentro Home Assistant.<br>
-  <em>Fuel prices and EV chargers in Italy, for each of your cars, inside Home Assistant.</em>
+  I prezzi dei carburanti (Italia e Francia) e le colonnine, per ognuna delle tue auto, dentro Home Assistant.<br>
+  <em>Fuel prices (Italy and France) and EV chargers, for each of your cars, inside Home Assistant.</em>
 </p>
 
 <p align="center">
@@ -28,7 +28,10 @@
 
 **Pienone** è un'app per iPhone con i prezzi dei carburanti di tutti i distributori italiani, presi ogni giorno dai dati
 ufficiali del Ministero delle Imprese e del Made in Italy (MIMIT, open data), e le colonnine di ricarica della
-Piattaforma Unica Nazionale (PUN). Ti dice dove conviene fare il pieno vicino a te e lungo il viaggio, tiene il diario
+Piattaforma Unica Nazionale (PUN). Dalla versione 0.2.4 l'integrazione funziona anche per una zona in **Francia** (prezzi dei
+distributori) e mostra le colonnine francesi e olandesi con i loro prezzi, con la fonte dei dati negli attributi (`fonte_dati`).
+L'elenco dei paesi lo dà il server di Pienone: un paese in più sul server (la Spagna, appena avrà i prezzi) funziona qui senza una nuova versione. La tendenza a 7 giorni
+c'è solo per l'Italia. Ti dice dove conviene fare il pieno vicino a te e lungo il viaggio, tiene il diario
 dei rifornimenti e funziona anche in CarPlay.
 
 Questa integrazione porta gli stessi dati in **Home Assistant**: sensori per le tue automazioni, le tue plance e i tuoi
@@ -118,7 +121,8 @@ Pienone è gratuito e senza pubblicità. Se ti è utile, puoi offrire un caffè 
 ### Licenza
 
 Codice con licenza MIT (vedi [LICENSE](LICENSE)). Il nome Pienone e l'icona non sono coperti dalla licenza (vedi
-[NOTICE](NOTICE)). Dati dei prezzi: MIMIT, open data (IODL 2.0); colonnine: PUN.
+[NOTICE](NOTICE)). Dati dei prezzi: MIMIT, open data (IODL 2.0); Francia: data.gouv.fr (Licence Ouverte 2.0); Spagna: Ministerio para la Transición Ecológica;
+colonnine: PUN (CC BY 4.0), NDW (CC0), IRVE (data.gouv.fr). La fonte di ogni dato è nell'attributo `fonte_dati` dei sensori.
 
 ---
 
@@ -129,7 +133,10 @@ Codice con licenza MIT (vedi [LICENSE](LICENSE)). Il nome Pienone e l'icona non 
 ### What Pienone is
 
 **Pienone** is an iPhone app with the fuel prices of every Italian station, taken daily from the official open data of
-the Italian Ministry of Enterprises (MIMIT), and the EV chargers of the national platform (PUN). This integration brings
+the Italian Ministry of Enterprises (MIMIT), and the EV chargers of the national platform (PUN). From version 0.2.4 the integration also
+works for an area in **France** (station prices) and shows French and Dutch chargers with their prices, with the data source
+in the attributes (`fonte_dati`). The list of countries comes from the Pienone server: a country added there (Spain, as soon as it has prices) works here without a new
+release. The 7-day trend exists for Italy only. This integration brings
 the same data into **Home Assistant**. It works on its own; with the app synced (optional) it also knows your cars,
 favourites and trips.
 
@@ -177,4 +184,5 @@ Pienone is free and ad-free. If you find it useful, you can buy us a coffee thro
 ### License
 
 MIT for the code (see [LICENSE](LICENSE)). The Pienone name and icon are not covered (see [NOTICE](NOTICE)).
-Price data: MIMIT open data (IODL 2.0); chargers: PUN.
+Price data: MIMIT open data (IODL 2.0); France: data.gouv.fr (Licence Ouverte 2.0); Spain: Ministerio para la Transición Ecológica;
+chargers: PUN (CC BY 4.0), NDW (CC0), IRVE (data.gouv.fr). The source of each value is in the sensors' `fonte_dati` attribute.
